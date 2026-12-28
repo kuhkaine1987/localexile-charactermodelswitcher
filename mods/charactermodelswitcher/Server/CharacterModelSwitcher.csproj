@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>CharacterModelSwitcher.Server</RootNamespace>
+    <AssemblyName>charactermodelswitcher</AssemblyName>
+    <!-- Emit a portable IL-only .NET assembly so Waypoint community discovery accepts charactermodelswitcher.dll. -->
+    <Precompile>false</Precompile>
+    <_ExternalLocalExile Condition="'$(LocalExileRoot)' != ''">$([MSBuild]::EnsureTrailingSlash('$(LocalExileRoot)'))</_ExternalLocalExile>
+    <OutputPath Condition="'$(_ExternalLocalExile)' != ''">$(_ExternalLocalExile)Mods\Binaries\$(ModId)\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(_ExternalLocalExile)' != ''">
+    <ProjectReference Remove="$(MSBuildThisFileDirectory)..\..\..\..\src\GameServer.Modding\GameServer.Modding.csproj" />
+    <ProjectReference Remove="$(MSBuildThisFileDirectory)..\..\..\..\src\GameServer.Gateway\GameServer.Gateway.csproj" />
+    <ProjectReference Remove="$(MSBuildThisFileDirectory)..\..\..\..\src\GameServer.Core\GameServer.Core.csproj" />
+    <ProjectReference Remove="$(MSBuildThisFileDirectory)..\..\..\..\Modules\Core\Game\Game.csproj" />
+    <ProjectReference Include="$(_ExternalLocalExile)src\GameServer.Modding\GameServer.Modding.csproj" Private="false" />
+    <ProjectReference Include="$(_ExternalLocalExile)src\GameServer.Gateway\GameServer.Gateway.csproj" Private="false" />
+    <ProjectReference Include="$(_ExternalLocalExile)src\GameServer.Core\GameServer.Core.csproj" Private="false" />
+    <ProjectReference Include="$(_ExternalLocalExile)Modules\Core\Game\Game.csproj" Private="false" />
+  </ItemGroup>
+
+  <Target Name="CleanTransitiveFrameworkCopies" AfterTargets="Build">
+    <Delete Files="$(OutputPath)GameServer.Data.dll;$(OutputPath)GameServer.Data.pdb;$(OutputPath)GameServer.Storage.dll;$(OutputPath)GameServer.Storage.pdb" />
+  </Target>
+</Project>

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "settings": {
+    "model": {
+      "type": "choice",
+      "default": "default",
+      "label": "Character Model",
+      "description": "Visual character model, animations, and fitted equipment/MTX rig for the active character.",
+      "options": [
+        { "value": "default", "label": "Default (Class's Own)" },
+        { "value": "marauder", "label": "Marauder" },
+        { "value": "witch", "label": "Witch" },
+        { "value": "scion", "label": "Scion" },
+        { "value": "ranger", "label": "Ranger" },
+        { "value": "duelist", "label": "Duelist" },
+        { "value": "shadow", "label": "Shadow" },
+        { "value": "templar", "label": "Templar" }
+      ]
+    }
+  }
+}
