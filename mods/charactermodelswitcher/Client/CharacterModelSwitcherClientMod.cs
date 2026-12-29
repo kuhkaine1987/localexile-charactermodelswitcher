@@ -1,7 +1,25 @@
+using System.Text.Json.Serialization;
 using CharacterModelSwitcher.Shared;
 using LocalExile.Client.Sdk;
 
 namespace CharacterModelSwitcher.Client;
+
+/// <summary>
+/// Selectable character models exposed as an enum so LECE infers a <c>Choice</c> dropdown in Pause Menu → Mods
+/// even when <c>settings.json</c> is not deployed beside <c>charactermodelswitcher.Client.dll</c> (e.g. Waypoint).
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum CharacterModelOption
+{
+    Default = 0,
+    Marauder = 1,
+    Witch = 2,
+    Scion = 3,
+    Ranger = 4,
+    Duelist = 5,
+    Shadow = 6,
+    Templar = 7,
+}
 
 /// <summary>
 /// Client-side LECE settings persisted via <see cref="IModSettingsService"/> and editable in Pause Menu → Mods.
@@ -9,7 +27,9 @@ namespace CharacterModelSwitcher.Client;
 /// </summary>
 public sealed class CharacterModelSwitcherClientSettings
 {
-    public string Model { get; set; } = CharacterModelCatalog.DefaultKey;
+    [JsonPropertyName("model")]
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public CharacterModelOption CharacterModel { get; set; } = CharacterModelOption.Default;
 }
 
 /// <summary>
@@ -73,11 +93,17 @@ public sealed class CharacterModelSwitcherClientMod : IClientMod
         _synced = true;
         _lastSyncedModel = normalized;
 
-        if (!string.Equals(_settings.Model, normalized, StringComparison.OrdinalIgnoreCase))
+        string desiredPersisted = ResolvePersistedChoiceValue(ctx, normalized);
+        var rawValues = ctx.Settings.GetRawValues();
+        string? currentRaw = rawValues.TryGetValue("model", out object? existing)
+            ? existing?.ToString()
+            : null;
+
+        if (!string.Equals(currentRaw, desiredPersisted, StringComparison.Ordinal))
         {
-            _settings.Model = normalized;
+            _settings.CharacterModel = ToOption(normalized);
             _suppressSettingsChanged = true;
-            try { ctx.Settings.Save(_settings); }
+            try { ctx.Settings.SetRawValue("model", desiredPersisted); }
             finally { _suppressSettingsChanged = false; }
         }
     }
@@ -87,14 +113,7 @@ public sealed class CharacterModelSwitcherClientMod : IClientMod
         if (_unloading || _suppressSettingsChanged || !_synced || _context is not { } ctx) return;
 
         _settings = ctx.Settings.Load<CharacterModelSwitcherClientSettings>();
-        if (!CharacterModelCatalog.TryNormalize(_settings.Model, out string normalized, out _))
-        {
-            _settings.Model = _lastSyncedModel;
-            _suppressSettingsChanged = true;
-            try { ctx.Settings.Save(_settings); }
-            finally { _suppressSettingsChanged = false; }
-            return;
-        }
+        string normalized = ToNormalizedKey(_settings.CharacterModel);
 
         if (string.Equals(normalized, _lastSyncedModel, StringComparison.OrdinalIgnoreCase))
             return;
@@ -102,4 +121,43 @@ public sealed class CharacterModelSwitcherClientMod : IClientMod
         _lastSyncedModel = normalized;
         ctx.Net.Send(new SetModelRequestMessage(normalized));
     }
+
+    private static string ResolvePersistedChoiceValue(IClientContext ctx, string normalizedKey)
+    {
+        if (ctx.Settings.Schema?.Fields is { } fields)
+        {
+            for (int i = 0; i < fields.Count; i++)
+            {
+                var field = fields[i];
+                if (!string.Equals(field.Key, "model", StringComparison.OrdinalIgnoreCase)
+                    || field.Choices is not { Count: > 0 } choices)
+                    continue;
+
+                for (int j = 0; j < choices.Count; j++)
+                {
+                    if (string.Equals(choices[j], normalizedKey, StringComparison.OrdinalIgnoreCase))
+                        return choices[j];
+                }
+            }
+        }
+
+        return ToOption(normalizedKey).ToString();
+    }
+
+    private static CharacterModelOption ToOption(string normalizedKey) => normalizedKey.ToLowerInvariant() switch
+    {
+        "marauder" => CharacterModelOption.Marauder,
+        "witch" => CharacterModelOption.Witch,
+        "scion" => CharacterModelOption.Scion,
+        "ranger" => CharacterModelOption.Ranger,
+        "duelist" => CharacterModelOption.Duelist,
+        "shadow" => CharacterModelOption.Shadow,
+        "templar" => CharacterModelOption.Templar,
+        _ => CharacterModelOption.Default,
+    };
+
+    private static string ToNormalizedKey(CharacterModelOption option) =>
+        CharacterModelCatalog.TryNormalize(option.ToString(), out string key, out _)
+            ? key
+            : CharacterModelCatalog.DefaultKey;
 }

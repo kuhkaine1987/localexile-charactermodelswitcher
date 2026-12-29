@@ -6,7 +6,7 @@
       "name": "Character Model Switcher",
       "description": "Switch your character's in-game model, animations, and fitted equipment/MTX rig to any playable class via /model or Pause Menu -> Mods.",
       "author": "kuhkaine1987",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "compatibleClientVersions": [
         "0.10.0-beta"
       ],

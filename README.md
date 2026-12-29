@@ -23,7 +23,7 @@ Switch your character's in-game model, animations, fitted equipment/MTX rig, wri
 2. Install **Character Model Switcher** and restart Gateway (or launch via Waypoint).
 
 ### Manual Release ZIP
-Download `charactermodelswitcher-1.0.0.zip` from [Releases](https://github.com/kuhkaine1987/localexile-charactermodelswitcher/releases) and extract:
+Download `charactermodelswitcher-1.0.1.zip` from [Releases](https://github.com/kuhkaine1987/localexile-charactermodelswitcher/releases) and extract:
 - `charactermodelswitcher.dll`, `mod.json`, `settings.json`, `icon.png` → `Mods/Binaries/charactermodelswitcher/`
 - `charactermodelswitcher.Client.dll`, `mod.json`, `settings.json`, `icon.png` → `Client/Mods/charactermodelswitcher/` (if using LECE)
 

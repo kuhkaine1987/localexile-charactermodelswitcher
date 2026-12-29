@@ -21,9 +21,15 @@ public sealed class CharacterModelSwitcherMod : IMod, IDisposable
 
     static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
+    sealed class CharacterModelSwitcherServerSettings
+    {
+        public string Model { get; set; } = CharacterModelCatalog.DefaultKey;
+    }
+
     readonly ConcurrentDictionary<string, string> _modelsByCharacter = new(StringComparer.OrdinalIgnoreCase);
     readonly Lock _saveLock = new();
     ServerBridgeLite<Player>? _bridge;
+    string _defaultModelKey = CharacterModelCatalog.DefaultKey;
     string _owner = ModId;
     string _savePath = "";
 
@@ -31,6 +37,18 @@ public sealed class CharacterModelSwitcherMod : IMod, IDisposable
     {
         _owner = mod.Manifest.Id;
         _savePath = Path.Combine("data", "mods", _owner, SaveFileName);
+        try
+        {
+            var configured = mod.Settings<CharacterModelSwitcherServerSettings>();
+            _defaultModelKey = CharacterModelCatalog.TryNormalize(configured?.Model, out string defKey, out _)
+                ? defKey
+                : CharacterModelCatalog.DefaultKey;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[{_owner}] failed to read mod settings, using default: {ex.Message}");
+            _defaultModelKey = CharacterModelCatalog.DefaultKey;
+        }
         LoadSavedModels();
 
         var bridge = ServerBridgeLite.Create<Player>(
@@ -91,9 +109,19 @@ public sealed class CharacterModelSwitcherMod : IMod, IDisposable
     int? OnResolveVisualClassRow(Player player, int currentRow)
     {
         string charName = CharacterName(player);
-        if (string.IsNullOrEmpty(charName)) return null;
-        if (!_modelsByCharacter.TryGetValue(charName, out string? savedKey)) return null;
-        return CharacterModelCatalog.TryNormalize(savedKey, out _, out int? row) ? row : null;
+        if (!string.IsNullOrEmpty(charName)
+            && _modelsByCharacter.TryGetValue(charName, out string? savedKey))
+        {
+            if (!CharacterModelCatalog.TryNormalize(savedKey, out string normalized, out int? row))
+                return null;
+            return normalized == CharacterModelCatalog.DefaultKey ? null : row;
+        }
+
+        if (_defaultModelKey != CharacterModelCatalog.DefaultKey
+            && CharacterModelCatalog.TryNormalize(_defaultModelKey, out _, out int? fallbackRow))
+            return fallbackRow;
+
+        return null;
     }
 
     string GetSavedKey(Player player)
@@ -104,7 +132,7 @@ public sealed class CharacterModelSwitcherMod : IMod, IDisposable
             && CharacterModelCatalog.TryNormalize(saved, out string normalized, out _))
             return normalized;
 
-        return CharacterModelCatalog.DefaultKey;
+        return _defaultModelKey;
     }
 
     async Task OnClientReady(Player player)
@@ -170,7 +198,7 @@ public sealed class CharacterModelSwitcherMod : IMod, IDisposable
 
         SetSavedModel(charName, normalizedKey);
 
-        int afterRow = Game.VisualClassRow(player);
+        int afterRow = GameEvents.ResolvePlayerVisualClassRow(player);
         await SendStateSyncAsync(player).ConfigureAwait(false);
 
         string label = CharacterModelCatalog.LabelOf(normalizedKey);
@@ -206,7 +234,7 @@ public sealed class CharacterModelSwitcherMod : IMod, IDisposable
     {
         if (string.IsNullOrEmpty(charName)) return;
 
-        if (normalizedKey == CharacterModelCatalog.DefaultKey)
+        if (normalizedKey == _defaultModelKey)
             _modelsByCharacter.TryRemove(charName, out _);
         else
             _modelsByCharacter[charName] = normalizedKey;
@@ -228,8 +256,7 @@ public sealed class CharacterModelSwitcherMod : IMod, IDisposable
             foreach (var (charName, rawValue) in loaded)
             {
                 if (string.IsNullOrWhiteSpace(charName)) continue;
-                if (CharacterModelCatalog.TryNormalize(rawValue, out string key, out _)
-                    && key != CharacterModelCatalog.DefaultKey)
+                if (CharacterModelCatalog.TryNormalize(rawValue, out string key, out _))
                     _modelsByCharacter[charName] = key;
             }
         }
