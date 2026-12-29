@@ -29,7 +29,7 @@ public sealed class CharacterModelSwitcherClientSettings
 {
     [JsonPropertyName("model")]
     [JsonConverter(typeof(JsonStringEnumConverter))]
-    public CharacterModelOption CharacterModel { get; set; } = CharacterModelOption.Default;
+    public CharacterModelOption Model { get; set; } = CharacterModelOption.Default;
 }
 
 /// <summary>
@@ -101,7 +101,7 @@ public sealed class CharacterModelSwitcherClientMod : IClientMod
 
         if (!string.Equals(currentRaw, desiredPersisted, StringComparison.Ordinal))
         {
-            _settings.CharacterModel = ToOption(normalized);
+            _settings.Model = ToOption(normalized);
             _suppressSettingsChanged = true;
             try { ctx.Settings.SetRawValue("model", desiredPersisted); }
             finally { _suppressSettingsChanged = false; }
@@ -112,8 +112,19 @@ public sealed class CharacterModelSwitcherClientMod : IClientMod
     {
         if (_unloading || _suppressSettingsChanged || !_synced || _context is not { } ctx) return;
 
-        _settings = ctx.Settings.Load<CharacterModelSwitcherClientSettings>();
-        string normalized = ToNormalizedKey(_settings.CharacterModel);
+        string normalized;
+        var rawValues = ctx.Settings.GetRawValues();
+        if (rawValues.TryGetValue("model", out object? rawModel)
+            && CharacterModelCatalog.TryNormalize(rawModel?.ToString(), out string rawKey, out _))
+        {
+            normalized = rawKey;
+            _settings.Model = ToOption(normalized);
+        }
+        else
+        {
+            _settings = ctx.Settings.Load<CharacterModelSwitcherClientSettings>();
+            normalized = ToNormalizedKey(_settings.Model);
+        }
 
         if (string.Equals(normalized, _lastSyncedModel, StringComparison.OrdinalIgnoreCase))
             return;
